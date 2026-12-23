@@ -32,7 +32,7 @@ export const calculatePlannedStageTimes = (state: MeetingState): MeetingState =>
     }
 }
 
-const dateMax = (dates: Date[]): Date => {
+const dateMax = (dates: Array<Date>): Date => {
 
     let res: Date = dates[0];
     for (let i = 1; i < dates.length; i++) {

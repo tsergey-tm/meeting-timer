@@ -39,7 +39,6 @@ export type MeetingContextType = {
     state: MeetingState
     dispatch: (action: Action) => void
     calculateTimeRemaining: () => { stageRemaining: number; totalRemaining: number }
-    calculateStageTimeRemaining: () => { stageRemaining: number; totalRemaining: number }
     validateMeeting: () => { isValid: boolean; errors: string[] }
     getTotalStageDuration: () => number
     getMeetingDuration: () => number

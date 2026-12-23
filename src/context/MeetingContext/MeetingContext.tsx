@@ -76,6 +76,23 @@ const makeStateFromHash = (hash: string): MeetingState | undefined => {
     };
 }
 
+const dateMax = (dates: Array<Date | null>): Date | null => {
+
+    let res: Date | null = dates[0];
+    for (let i = 1; i < dates.length; i++) {
+        if (res) {
+            if (dates[i]) {
+                if (res < dates[i]!) {
+                    res = dates[i];
+                }
+            }
+        } else {
+            res = dates[i];
+        }
+    }
+    return res;
+}
+
 export const MeetingProvider = ({children}: { children: ReactNode }) => {
     const [state, dispatch] = useReducer(reducer, initialMeetingContextState())
     const hasRestoredFromUrl = useRef(false)
@@ -143,7 +160,7 @@ export const MeetingProvider = ({children}: { children: ReactNode }) => {
         return () => clearTimeout(timeoutId)
     }, [state.startTime, state.endTime, state.stages])
 
-    const calculateTimeRemaining = () => {
+    const calculateTimeRemaining = (): { stageRemaining: number, totalRemaining: number } => {
         if (!state.startTime || !state.endTime) {
             return {stageRemaining: 0, totalRemaining: 0}
         }
@@ -163,9 +180,18 @@ export const MeetingProvider = ({children}: { children: ReactNode }) => {
         // Calculate stage time remaining
         let stageRemaining = totalRemaining;
         if (state.currentStageIndex < state.stages.length - 1) {
-            const nextStagePlannedStartTime = state.stageTimes[state.currentStageIndex + 1]?.plannedStartTime;
-            if (nextStagePlannedStartTime) {
-                stageRemaining = (nextStagePlannedStartTime.getTime() - now.getTime()) / 1000;
+
+            const stageStartTime: Date | null = dateMax([
+                state.stageTimes[state.currentStageIndex].plannedStartTime,
+                state.stageTimes[state.currentStageIndex].actualStartTime
+            ]);
+
+            if (stageStartTime) {
+                stageRemaining = (
+                        stageStartTime.getTime()
+                        - now.getTime()
+                    ) / 1000
+                    + state.stages[state.currentStageIndex].durationMins * 60;
             }
         }
 
@@ -178,7 +204,6 @@ export const MeetingProvider = ({children}: { children: ReactNode }) => {
                 state,
                 dispatch,
                 calculateTimeRemaining,
-                calculateStageTimeRemaining: calculateTimeRemaining,
                 validateMeeting: () => {
                     const errors: string[] = []
 
