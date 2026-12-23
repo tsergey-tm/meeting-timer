@@ -1,6 +1,10 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {calculateDisplayedStageTimes, calculatePlannedStageTimes} from '../context/MeetingContext/stageUtils.ts'
-import {initialMeetingContextState, type MeetingState} from "../context/MeetingContext/MeetingContext.types.ts";
+import {
+    emptyStageTimes,
+    initialMeetingContextState,
+    type MeetingState
+} from "../context/MeetingContext/MeetingContext.types.ts";
 import {timeDiffInMins} from "../utils/timeUtils.ts";
 
 const minToMsec = (min: number): number => {
@@ -50,10 +54,10 @@ describe('calculateDisplayedStageTimes function', () => {
 
             const result = calculateDisplayedStageTimes(calculatePlannedStageTimes(state))
 
-            expect(result.displayedStartTime[0]).toBeDefined()
-            expect(result.displayedStartTime[0]!.getTime()).toBe(state.startTime!.getTime())
-            expect(result.displayedStartTime[1]).toBeDefined()
-            expect(result.displayedStartTime[1]!.getTime()).toBe(state.startTime!.getTime() + minToMsec(15))
+            expect(result.stageTimes[0].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[0].displayedStartTime!.getTime()).toBe(state.startTime!.getTime())
+            expect(result.stageTimes[1].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[1].displayedStartTime!.getTime()).toBe(state.startTime!.getTime() + minToMsec(15))
         })
 
         it('should adjust start time if meeting is late', () => {
@@ -76,7 +80,7 @@ describe('calculateDisplayedStageTimes function', () => {
             const result = calculateDisplayedStageTimes(calculatePlannedStageTimes(state))
 
             // Should start from current time (now) instead of past start time
-            expect(result.displayedStartTime[0]!.getTime()).toBe(now.getTime())
+            expect(result.stageTimes[0].displayedStartTime!.getTime()).toBe(now.getTime())
         })
     })
 
@@ -101,15 +105,17 @@ describe('calculateDisplayedStageTimes function', () => {
                 currentStageIndex: 0,
                 meetingStatus: 'in_progress',
                 lastUpdateTime: actualStartTime,
-                actualStartTimes: [actualStartTime, null],
-                plannedStartTimes: [plannedStartTime, new Date(plannedStartTime.getTime() + minToMsec(15))]
+                stageTimes: [
+                    {...emptyStageTimes(), actualStartTime: actualStartTime, plannedStartTime: plannedStartTime},
+                    {...emptyStageTimes(), plannedStartTime: new Date(plannedStartTime.getTime() + minToMsec(15))}
+                ]
             }
 
             const result = calculateDisplayedStageTimes(state)
 
-            expect(result.displayedStartTime[0]).toEqual(actualStartTime)
-            expect(result.displayedStartTime[1]).toBeDefined()
-            expect(result.displayedStartTime[1]!.getTime()).toBe(actualStartTime.getTime() + minToMsec(15))
+            expect(result.stageTimes[0].displayedStartTime).toEqual(actualStartTime)
+            expect(result.stageTimes[1].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[1].displayedStartTime!.getTime()).toBe(actualStartTime.getTime() + minToMsec(15))
         })
 
         it('should calculate displayed time for next stage', () => {
@@ -133,15 +139,21 @@ describe('calculateDisplayedStageTimes function', () => {
                 currentStageIndex: 1,
                 meetingStatus: 'in_progress',
                 lastUpdateTime: actualEndTime,
-                actualStartTimes: [actualStartTime, actualEndTime],
-                plannedStartTimes: [plannedStartTime, new Date(plannedStartTime.getTime() + minToMsec(15))]
+                stageTimes: [
+                    {...emptyStageTimes(), actualStartTime: actualStartTime, plannedStartTime: plannedStartTime},
+                    {
+                        ...emptyStageTimes(),
+                        actualStartTime: actualEndTime,
+                        plannedStartTime: new Date(plannedStartTime.getTime() + minToMsec(15))
+                    }
+                ]
             }
 
             const result = calculateDisplayedStageTimes(state)
 
-            expect(result.displayedStartTime[0]).toEqual(actualStartTime)
+            expect(result.stageTimes[0].displayedStartTime).toEqual(actualStartTime)
             // For the second stage, it should be set to the end time of the previous stage (when it was completed)
-            expect(result.displayedStartTime[1]!.getTime()).toBeGreaterThanOrEqual(actualEndTime.getTime())
+            expect(result.stageTimes[1].displayedStartTime!.getTime()).toBeGreaterThanOrEqual(actualEndTime.getTime())
         })
     })
 
@@ -168,18 +180,30 @@ describe('calculateDisplayedStageTimes function', () => {
                 currentStageIndex: 2,
                 meetingStatus: 'completed',
                 lastUpdateTime: end2,
-                actualStartTimes: [start1, end1],
-                actualEndTimes: [end1, end2],
-                actualDurationMins: [timeDiffInMins(end1, start1), timeDiffInMins(end2, end1)],
-                plannedStartTimes: [plannedStartTime, new Date(plannedStartTime.getTime() + minToMsec(15))]
+                stageTimes: [
+                    {
+                        ...emptyStageTimes(),
+                        plannedStartTime: plannedStartTime,
+                        actualStartTime: start1,
+                        actualEndTime: end1,
+                        actualDurationMins: timeDiffInMins(end1, start1)
+                    },
+                    {
+                        ...emptyStageTimes(),
+                        plannedStartTime: new Date(plannedStartTime.getTime() + minToMsec(15)),
+                        actualStartTime: end1,
+                        actualEndTime: end2,
+                        actualDurationMins: timeDiffInMins(end2, end1)
+                    }
+                ]
             }
 
             const result = calculateDisplayedStageTimes(state)
 
-            expect(result.displayedStartTime[0]).toEqual(start1)
-            expect(result.displayedStartTime[0]!.getTime()).toBe(start1.getTime())
-            expect(result.displayedStartTime[1]).toEqual(end1)
-            expect(result.displayedStartTime[1]!.getTime()).toBe(end1.getTime())
+            expect(result.stageTimes[0].displayedStartTime).toEqual(start1)
+            expect(result.stageTimes[0].displayedStartTime!.getTime()).toBe(start1.getTime())
+            expect(result.stageTimes[1].displayedStartTime).toEqual(end1)
+            expect(result.stageTimes[1].displayedStartTime!.getTime()).toBe(end1.getTime())
         })
     })
 
@@ -200,7 +224,7 @@ describe('calculateDisplayedStageTimes function', () => {
             const result = calculateDisplayedStageTimes(calculatePlannedStageTimes(state))
 
             expect(result.stages.length).toBe(1)
-            expect(result.displayedStartTime[0]).toBeDefined()
+            expect(result.stageTimes[0].displayedStartTime).toBeDefined()
         })
 
         it('should handle empty stages array', () => {
@@ -235,9 +259,9 @@ describe('calculateDisplayedStageTimes function', () => {
 
             const result = calculateDisplayedStageTimes(calculatePlannedStageTimes(state))
 
-            expect(result.displayedStartTime[0]).toBeDefined()
-            expect(result.displayedStartTime[1]).toBeDefined()
-            expect(result.displayedStartTime[1]!.getTime()).toBe(result.displayedStartTime[0]!.getTime())
+            expect(result.stageTimes[0].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[1].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[1].displayedStartTime!.getTime()).toBe(result.stageTimes[0].displayedStartTime!.getTime())
         })
     })
 })

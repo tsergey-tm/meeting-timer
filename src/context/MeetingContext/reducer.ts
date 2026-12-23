@@ -1,14 +1,11 @@
 import {calculateDisplayedStageTimes, calculatePlannedStageTimes} from "./stageUtils.ts";
-import type {Action, MeetingState} from "./MeetingContext.types.ts";
+import {type Action, emptyStageTimes, type MeetingState} from "./MeetingContext.types.ts";
 import {timeDiffInMins} from "../../utils/timeUtils.ts";
 
 const resetState = (state: MeetingState): MeetingState => {
     return calculatePlannedStageTimes({
         ...state,
-        plannedStartTimes: [],
-        actualStartTimes: new Array<Date | null>(state.stages.length),
-        actualEndTimes: new Array<Date | null>(state.stages.length),
-        actualDurationMins: new Array<number>(state.stages.length),
+        stageTimes: state.stages.map(() => emptyStageTimes()),
         meetingStatus: 'not_started',
         currentStageIndex: -1
     });
@@ -60,33 +57,37 @@ export const reducer = (state: MeetingState, action: Action): MeetingState => {
             })
 
         case 'MARK_STAGE_COMPLETED': {
-            const newState = {...state}
-            newState.actualEndTimes[newState.currentStageIndex] = now;
-            newState.actualDurationMins[newState.currentStageIndex] = timeDiffInMins(
-                newState.actualEndTimes[newState.currentStageIndex]!,
-                newState.actualStartTimes[newState.currentStageIndex]!
-            );
+            const newStageTimes = [...state.stageTimes];
+            const currentStageTimes = newStageTimes[state.currentStageIndex] ?? emptyStageTimes();
+            newStageTimes[state.currentStageIndex] = {
+                ...currentStageTimes,
+                actualEndTime: now,
+                actualDurationMins: timeDiffInMins(now, currentStageTimes.actualStartTime ?? now)
+            };
 
             const newCurrentStageIndex = action.payload + 1;
 
-            if (newCurrentStageIndex < newState.stages.length) {
-                // Update actualStartTimes array for the next stage
-                const newActualStartTimes = [...newState.actualStartTimes];
-                newActualStartTimes[newCurrentStageIndex] = now;
-                newState.actualStartTimes = newActualStartTimes;
+            if (newCurrentStageIndex < state.stages.length) {
+                // Update stageTimes for the next stage
+                const nextStageTimes = newStageTimes[newCurrentStageIndex] ?? emptyStageTimes();
+                newStageTimes[newCurrentStageIndex] = {...nextStageTimes, actualStartTime: now};
             }
 
             return calculateDisplayedStageTimes({
-                ...newState,
+                ...state,
+                stageTimes: newStageTimes,
                 currentStageIndex: newCurrentStageIndex,
-                meetingStatus: newCurrentStageIndex >= newState.stages.length ? 'completed' : 'in_progress'
+                meetingStatus: newCurrentStageIndex >= state.stages.length ? 'completed' : 'in_progress'
             })
         }
 
         case 'START_MEETING': {
             const updatedStages = [...state.stages];
-            const newActualStartTimes = [...state.actualStartTimes];
-            newActualStartTimes[0] = now;
+            const newStageTimes = [...state.stageTimes];
+            newStageTimes[0] = {
+                ...(newStageTimes[0] ?? emptyStageTimes()),
+                actualStartTime: now
+            };
 
             return calculateDisplayedStageTimes({
                 ...state,
@@ -94,7 +95,7 @@ export const reducer = (state: MeetingState, action: Action): MeetingState => {
                 lastUpdateTime: now,
                 currentStageIndex: 0,
                 stages: updatedStages,
-                actualStartTimes: newActualStartTimes
+                stageTimes: newStageTimes
             })
         }
 

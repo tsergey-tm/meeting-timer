@@ -1,6 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest'
 import {
     type Action,
+    emptyStageTimes,
     initialMeetingContextState,
     type MeetingState
 } from '../context/MeetingContext/MeetingContext.types.ts'
@@ -87,8 +88,7 @@ describe('Meeting Reducer', () => {
             const stateWithoutStart = {...mockState, startTime: null}
             const newStage = {
                 name: 'Q&A',
-                durationMins: 20,
-                displayedStartTime: null
+                durationMins: 20
             }
             const action: Action = {type: 'ADD_STAGE', payload: newStage}
 
@@ -176,9 +176,9 @@ describe('Meeting Reducer', () => {
 
             expect(result.meetingStatus).toBe('in_progress')
             expect(result.currentStageIndex).toBe(0)
-            expect(result.actualStartTimes[0]).toBeDefined()
-            expect(result.actualStartTimes[0]!.getTime()).toBeLessThanOrEqual(now.getTime() + 100)  // Within 100ms
-            expect(result.actualStartTimes[0]!.getTime()).toBeGreaterThanOrEqual(now.getTime())
+            expect(result.stageTimes[0].actualStartTime).toBeDefined()
+            expect(result.stageTimes[0].actualStartTime!.getTime()).toBeLessThanOrEqual(now.getTime() + 100)  // Within 100ms
+            expect(result.stageTimes[0].actualStartTime!.getTime()).toBeGreaterThanOrEqual(now.getTime())
         })
 
         it('should set lastUpdateTime', () => {
@@ -209,15 +209,19 @@ describe('Meeting Reducer', () => {
                     ...stage,
                     plannedStartTime: new Date(now.getTime() + index * 15 * 60000)
                 })),
-                actualStartTimes: [now, null, null]
+                stageTimes: [
+                    {...emptyStageTimes(), actualStartTime: now},
+                    emptyStageTimes(),
+                    emptyStageTimes()
+                ]
             }
 
             const action: Action = {type: 'MARK_STAGE_COMPLETED', payload: 0}
             const result = reducer(inProgressState, action)
 
-            expect(result.actualEndTimes[0]).toBeDefined()
+            expect(result.stageTimes[0].actualEndTime).toBeDefined()
             // For the test we just want to verify it's set, not necessarily to be <= now
-            expect(result.actualEndTimes[0]!.getTime()).toBeGreaterThan(0)
+            expect(result.stageTimes[0].actualEndTime!.getTime()).toBeGreaterThan(0)
             expect(result.currentStageIndex).toBe(1)
             expect(result.meetingStatus).toBe('in_progress')
         })
@@ -231,13 +235,17 @@ describe('Meeting Reducer', () => {
                     ...stage,
                     plannedStartTime: index === 0 ? new Date(now.getTime() - 3600000) : new Date(now.getTime() - 2700000)
                 })),
-                actualStartTimes: [now, now, null]
+                stageTimes: [
+                    {...emptyStageTimes(), actualStartTime: now},
+                    {...emptyStageTimes(), actualStartTime: now},
+                    emptyStageTimes()
+                ]
             }
 
             const action: Action = {type: 'MARK_STAGE_COMPLETED', payload: 1}
             const result = reducer(inProgressState, action)
 
-            expect(result.actualEndTimes[1]).toBeDefined()
+            expect(result.stageTimes[1].actualEndTime).toBeDefined()
             expect(result.currentStageIndex).toBe(2)
             // For a 3-stage meeting [0,1,2], when we mark stage 1 complete and advance to stage 2,
             // since there are only 3 stages (0,1,2), the condition newCurrentStageIndex >= stages.length
@@ -254,15 +262,19 @@ describe('Meeting Reducer', () => {
                     ...stage,
                     plannedStartTime: new Date(now.getTime() + index * 15 * 60000)
                 })),
-                actualStartTimes: [now, null, null]
+                stageTimes: [
+                    {...emptyStageTimes(), actualStartTime: now},
+                    emptyStageTimes(),
+                    emptyStageTimes()
+                ]
             }
 
             const action: Action = {type: 'MARK_STAGE_COMPLETED', payload: 0}
             const result = reducer(inProgressState, action)
 
-            expect(result.actualStartTimes[1]).toBeDefined()
+            expect(result.stageTimes[1].actualStartTime).toBeDefined()
             // Проверяем, что время не позже текущего времени (с небольшим допуском для тестов)
-            expect(result.actualStartTimes[1]!.getTime()).toBeLessThanOrEqual(now.getTime() + 100)
+            expect(result.stageTimes[1].actualStartTime!.getTime()).toBeLessThanOrEqual(now.getTime() + 100)
         })
     })
 
@@ -277,15 +289,19 @@ describe('Meeting Reducer', () => {
                     actualStartTime: index === 0 ? new Date(now.getTime() - 300000) : null, // started 5 min ago
                     plannedStartTime: new Date(now.getTime() + index * 60000)
                 })),
-                actualStartTimes: [now, null, null]
+                stageTimes: [
+                    {...emptyStageTimes(), actualStartTime: now},
+                    emptyStageTimes(),
+                    emptyStageTimes()
+                ]
             }
 
             const action: Action = {type: 'UPDATE_STAGES_DISPLAYED_TIMES', payload: inProgressState.stages}
             const result = reducer(inProgressState, action)
 
-            expect(result.displayedStartTime[0]).toBeDefined()
-            expect(result.displayedStartTime[1]).toBeDefined()
-            expect(result.displayedStartTime[2]).toBeDefined()
+            expect(result.stageTimes[0].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[1].displayedStartTime).toBeDefined()
+            expect(result.stageTimes[2].displayedStartTime).toBeDefined()
         })
     })
 
@@ -305,11 +321,7 @@ describe('Meeting Reducer', () => {
                 lastUpdateTime: null,
                 bufferLength: null,
                 bufferPlannedLength: null,
-                actualStartTimes: [null],
-                actualEndTimes: [null],
-                actualDurationMins: [null],
-                displayedStartTime: [],
-                plannedStartTimes: []
+                stageTimes: [emptyStageTimes()]
             }
 
             const action: Action = {type: 'RESET_STATE', payload: newState}
@@ -327,7 +339,7 @@ describe('Meeting Reducer', () => {
                 ...mockState,
                 startTime: null,
                 stages: [],
-                actualStartTimes: []
+                stageTimes: []
             }
 
             const action: Action = {type: 'RESET_STATE', payload: newState}

@@ -163,7 +163,7 @@ export const MeetingProvider = ({children}: { children: ReactNode }) => {
         // Calculate stage time remaining
         let stageRemaining = totalRemaining;
         if (state.currentStageIndex < state.stages.length - 1) {
-            const nextStagePlannedStartTime = state.plannedStartTimes[state.currentStageIndex + 1];
+            const nextStagePlannedStartTime = state.stageTimes[state.currentStageIndex + 1]?.plannedStartTime;
             if (nextStagePlannedStartTime) {
                 stageRemaining = (nextStagePlannedStartTime.getTime() - now.getTime()) / 1000;
             }

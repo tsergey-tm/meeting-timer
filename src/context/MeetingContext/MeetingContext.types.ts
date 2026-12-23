@@ -5,20 +5,32 @@ export type Stage = {
     durationMins: number // in minutes
 }
 
+export type StageTimesType = {
+    plannedStartTime: Date | null
+    actualStartTime: Date | null
+    actualEndTime: Date | null
+    actualDurationMins: number | null
+    displayedStartTime: Date | null
+}
+
+export const emptyStageTimes = (): StageTimesType => ({
+    plannedStartTime: null,
+    actualStartTime: null,
+    actualEndTime: null,
+    actualDurationMins: null,
+    displayedStartTime: null
+})
+
 export type MeetingState = {
     startTime: Date | null
     endTime: Date | null
     stages: Array<Stage>
-    plannedStartTimes: Array<Date>
+    stageTimes: Array<StageTimesType>
     bufferPlannedLength: number | null
     bufferLength: number | null
     currentStageIndex: number
     meetingStatus: 'not_started' | 'in_progress' | 'completed'
     lastUpdateTime: Date | null
-    actualStartTimes: Array<Date | null>
-    actualEndTimes: Array<Date | null>
-    actualDurationMins: Array<number | null>
-    displayedStartTime: Array<Date | null>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     [key: string]: any
 }
@@ -49,16 +61,12 @@ export const initialMeetingContextState = (): MeetingState => {
         startTime: null,
         endTime: null,
         stages: [],
-        plannedStartTimes: [],
+        stageTimes: [],
         bufferPlannedLength: null,
         bufferLength: null,
         currentStageIndex: -1,
         meetingStatus: 'not_started',
-        lastUpdateTime: null,
-        actualStartTimes: [],
-        actualEndTimes: [],
-        actualDurationMins: [],
-        displayedStartTime: []
+        lastUpdateTime: null
     }
 }
 

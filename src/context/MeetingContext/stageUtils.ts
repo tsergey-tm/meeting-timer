@@ -1,29 +1,33 @@
-import type {MeetingState} from "./MeetingContext.types.ts";
+import {emptyStageTimes, type MeetingState, type StageTimesType} from "./MeetingContext.types.ts";
 
 export const calculatePlannedStageTimes = (state: MeetingState): MeetingState => {
     if (state.startTime === null || state.stages.length < 1) return state
 
-    const newPlannedStartTimes: Array<Date> = new Array<Date>(state.stages.length);
     const newPlannedEndTimes: Array<Date> = new Array<Date>(state.stages.length);
-    const displayedStartTime = new Array<Date | null>(state.stages.length);
+    const newStageTimes: Array<StageTimesType> = new Array<StageTimesType>(state.stages.length);
 
-    newPlannedStartTimes[0] = state.startTime;
-    displayedStartTime[0] = state.startTime;
+    newStageTimes[0] = {
+        ...(state.stageTimes[0] ?? emptyStageTimes()),
+        plannedStartTime: state.startTime,
+        displayedStartTime: state.startTime
+    };
     let plannedStartTime = new Date(state.startTime.getTime() + state.stages[0].durationMins * 60_000);
     newPlannedEndTimes[0] = plannedStartTime;
 
     for (let i = 1; i < state.stages.length; i++) {
-        newPlannedStartTimes[i] = plannedStartTime;
-        displayedStartTime[i] = plannedStartTime;
+        newStageTimes[i] = {
+            ...(state.stageTimes[i] ?? emptyStageTimes()),
+            plannedStartTime: plannedStartTime,
+            displayedStartTime: plannedStartTime
+        };
         plannedStartTime = new Date(plannedStartTime.getTime() + state.stages[i].durationMins * 60_000);
         newPlannedEndTimes[i] = plannedStartTime;
     }
 
     return {
         ...state,
-        plannedStartTimes: newPlannedStartTimes,
+        stageTimes: newStageTimes,
         plannedEndTimes: newPlannedEndTimes,
-        displayedStartTime: displayedStartTime,
         bufferPlannedLength: state.endTime ? (state.endTime.getTime() - newPlannedEndTimes.at(-1)!.getTime()) / 1000 : null
     }
 }
@@ -49,32 +53,34 @@ export function calculateDisplayedStageTimes(state: MeetingState): MeetingState 
 
     let calculatedStartTime: Date = dateMax([state.startTime, now]);
 
-    // Initialize displayedStartTime array
-    const newDisplayedStartTime: Array<Date | null> = new Array<Date | null>(state.stages.length);
+    const newStageTimes: Array<StageTimesType> = new Array<StageTimesType>(state.stages.length);
 
     for (let i = 0; i < state.stages.length; i++) {
+        const stageTimes = state.stageTimes[i] ?? emptyStageTimes();
 
         if (i < state.currentStageIndex) {
             // Before current
-            newDisplayedStartTime[i] = state.actualStartTimes[i]!;
-            calculatedStartTime = state.actualEndTimes[i]!;
+            newStageTimes[i] = {...stageTimes, displayedStartTime: stageTimes.actualStartTime};
+            calculatedStartTime = stageTimes.actualEndTime ?? calculatedStartTime;
         } else if (i === state.currentStageIndex) {
             // Current
-            newDisplayedStartTime[i] = state.actualStartTimes[i]!;
+            newStageTimes[i] = {...stageTimes, displayedStartTime: stageTimes.actualStartTime};
             calculatedStartTime = dateMax([
-                new Date(newDisplayedStartTime[i]!.getTime() + state.stages[i].durationMins * 60_000),
+                new Date((stageTimes.actualStartTime ?? now).getTime() + state.stages[i].durationMins * 60_000),
                 now
             ]);
         } else {
             // After current
-            newDisplayedStartTime[i] = dateMax([calculatedStartTime, state.plannedStartTimes[i]]);
-            calculatedStartTime = new Date(newDisplayedStartTime[i]!.getTime() + state.stages[i].durationMins * 60_000);
+            const plannedStartTime = stageTimes.plannedStartTime;
+            const displayedStartTime = plannedStartTime ? dateMax([calculatedStartTime, plannedStartTime]) : calculatedStartTime;
+            newStageTimes[i] = {...stageTimes, displayedStartTime: displayedStartTime};
+            calculatedStartTime = new Date(displayedStartTime.getTime() + state.stages[i].durationMins * 60_000);
         }
     }
 
     return {
         ...state,
-        displayedStartTime: newDisplayedStartTime,
+        stageTimes: newStageTimes,
         bufferLength: state.endTime ? (state.endTime.getTime() - calculatedStartTime.getTime()) / 1000 : null
     }
 }

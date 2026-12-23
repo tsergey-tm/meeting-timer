@@ -28,9 +28,10 @@ const StageList = () => {
             <h2 className="text-lg font-medium text-gray-900 mb-4">{t('meeting.stages.title')}</h2>
             <div className="space-y-3 flex-1 overflow-y-auto">
                 {state.stages.map((stage, index) => {
+                    const stageTimes = state.stageTimes[index]
                     const isCurrent = index === state.currentStageIndex
-                    const isCompleted = state.actualEndTimes[index]
-                    const isDelayed = dateCompareMinute(state.plannedStartTimes[index], state.displayedStartTime[index]) < 0;
+                    const isCompleted = stageTimes?.actualEndTime
+                    const isDelayed = dateCompareMinute(stageTimes?.plannedStartTime ?? null, stageTimes?.displayedStartTime ?? null) < 0;
 
                     return (
                         <div
@@ -64,11 +65,11 @@ const StageList = () => {
                                 </div>
                             </div>
                             <div className="flex items-end space-y-1 flex-col self-stretch">
-                                {state.displayedStartTime && state.displayedStartTime[index] && (
+                                {stageTimes?.displayedStartTime && (
                                     <div
                                         className={`text-sm font-medium text-right ${isDelayed ? 'text-orange-600' : 'text-gray-600'}`}>
-                                        {format(state.displayedStartTime[index], 'HH:mm')}&nbsp;
-                                        ({format(state.plannedStartTimes[index], 'HH:mm')})
+                                        {format(stageTimes.displayedStartTime, 'HH:mm')}&nbsp;
+                                        {stageTimes.plannedStartTime && `(${format(stageTimes.plannedStartTime, 'HH:mm')})`}
                                     </div>
                                 )}
                                 {isCurrent && !isCompleted && (
